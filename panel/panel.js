@@ -493,7 +493,7 @@ galaxia.request (`get`, `post`). */
       el("p", { class: "hint" }, "If you change these, the agent rewrites the summary. Fields you edited are kept."),
       form, err, el("div", { class: "row" }, el("button", { class: "btn", type: "button", onclick: (e) => send(e.currentTarget) }, "Save and rewrite the summary"))));
     if (m.agent) page.append(el("section", { class: "sec" }, el("h2", null, "The agent"),
-      el("p", { class: "hint" }, "The Paper news actor. Ask it why it picked a paper, or for more like one."),
+      el("p", { class: "hint" }, "The Paper news agent. Ask it why it picked a paper, or for more like one."),
       el("div", { class: "row" }, button("Talk to it", () => galaxia.ui.focus(m.agent).catch(() => { /* not in this page */ })))));
     fit(page);
   }
