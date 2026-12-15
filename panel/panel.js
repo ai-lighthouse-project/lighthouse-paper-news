@@ -309,7 +309,7 @@ galaxia.request (`get`, `post`). */
     if (!papers.length) {
       const st = S.state || {};
       const empty = !v.type ? (st.status?.fetching ? "Fetching arXiv's listings…" : (st.days || []).length ? "Pick a day." : "No listing yet.")
-        : v.type === "saved" ? "No saved papers yet. Click a paper's star to save it." : S.papers.length ? "No papers match." : "No papers.";
+        : v.type === "saved" ? "No saved papers yet." : S.papers.length ? "No papers match." : "No papers.";
       list.append(el("div", { class: "empty" }, empty));
       $("more").hidden = true;
       return;
