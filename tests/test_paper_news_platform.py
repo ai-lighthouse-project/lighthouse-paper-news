@@ -65,7 +65,7 @@ class PlatformTest(HomeBase):
 
 
     def test_its_own_agent_made_as_it_opens_is_the_one_asked(self):
-        """(1.17, Galaxia's DESIGN.md step 44) A new instance's own agent, made as it opens -- named "Paper news",
+        """(1.17, Lighthouse's DESIGN.md step 44) A new instance's own agent, made as it opens -- named "Paper news",
         attached to it -- the one asked to write the summary of the user's interests; no other agent started."""
         inst = self.d.open("paper_news", "g")
         (own,) = self.d.agents_of(inst)

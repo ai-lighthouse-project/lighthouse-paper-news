@@ -1,8 +1,8 @@
 """Paper news: each weekday's listing of the user's categories read from arXiv's feed, days missed caught up from its
 catch-up pages, kept, the user notified as a day comes in, and agents reading them with its tools -- its backend run
-against galaxia_app's fake Galaxia (Host, below). arXiv is the test's: its feed and pages made up here, in their real
-shapes. The days are picked by a job each (Galaxia's apps protocol 1.19: JobsTest); the other tests run it as on a
-Galaxia that runs no jobs (before 1.19): each day sent to its agent."""
+against galaxia_app's fake Lighthouse (Host, below). arXiv is the test's: its feed and pages made up here, in their real
+shapes. The days are picked by a job each (Lighthouse's apps protocol 1.19: JobsTest); the other tests run it as on a
+Lighthouse that runs no jobs (before 1.19): each day sent to its agent."""
 import json
 import os
 import tempfile
@@ -778,8 +778,8 @@ class AgentTest(AppBase):
 
 
 class OwnAgentTest(AppBase):
-    """(1.17, Galaxia's DESIGN.md step 44) Which agent it asks: the one kept, where it is attached still; else the
-    instance's own (made with it: 1.18, the one agents.list says is its own; on an older Galaxia, the one named "Paper
+    """(1.17, Lighthouse's DESIGN.md step 44) Which agent it asks: the one kept, where it is attached still; else the
+    instance's own (made with it: 1.18, the one agents.list says is its own; on an older Lighthouse, the one named "Paper
     news", else its one attached agent); else one started. A kept one that is gone (discarded: attached to no instance)
     is never sent to."""
 
@@ -792,7 +792,7 @@ class OwnAgentTest(AppBase):
         self.host.fake.platform.own.setdefault(self.A, []).append(channel)
 
     def older_galaxia(self):
-        """A Galaxia before 1.18: its agents.list says no `own`."""
+        """A Lighthouse before 1.18: its agents.list says no `own`."""
         listed = self.host.fake.platform._agents_list
         self.host.fake.platform._agents_list = lambda inst, args, incoming: [
             {k: v for k, v in r.items() if k != "own"} for r in listed(inst, args, incoming)]
@@ -867,7 +867,7 @@ class OwnAgentTest(AppBase):
 
 
 class JobsTest(AppBase):
-    """(Galaxia's apps protocol 1.19) Each day's papers picked by a job: a new agent of the instance's own, started with
+    """(Lighthouse's apps protocol 1.19) Each day's papers picked by a job: a new agent of the instance's own, started with
     the summary and the day's papers, closed once its turn is over -- nothing sent to its own agent, which writes the
     summary as before and is never a job's."""
 

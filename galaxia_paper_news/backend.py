@@ -10,12 +10,12 @@ What the user is interested in, and the agent:
     named "Paper news"; an instance from before with none: started with that first message, agents.start) -- to write
     a structured summary of it (interests.FIELDS), which
     the agent saves with paper_news_profile. The user can edit any field; the fields they wrote are kept as theirs.
-  - Each day that comes in, its papers are picked by a job (Galaxia's apps protocol 1.19: here.agents.job): a new agent
+  - Each day that comes in, its papers are picked by a job (Lighthouse's apps protocol 1.19: here.agents.job): a new agent
     of the instance's own, started with the summary and the day's papers (titles, abstracts), which saves the ones
     relevant to the user with paper_news_relevant -- each with a score and why -- and is closed once its turn is over,
     so the picking never waits behind the user's conversation with its agent nor fills that agent's context. One job a
     day at a time; its agent is never taken for the app's own (the store's "job_agents"). The user is notified of the
-    picks, and the panel opens on them ("For you"), the whole listing a tab away. A Galaxia that serves no agents.close
+    picks, and the panel opens on them ("For you"), the whole listing a tab away. A Lighthouse that serves no agents.close
     (before 1.19): the day is sent to its agent, as before.
   - The user marks papers relevant or not. Every FEEDBACK_EVERY of their words since the summary was written, the agent
     is asked to write it again from what they told the app, the summary as it is and that feedback.
@@ -93,7 +93,7 @@ AGENT_NAME = "Paper news"
 JOB_NAME = "Paper news · picks"   # a picking job's agent, as the list shows it
 JOB_TIMEOUT = 1800.0         # seconds a picking job may run before it's closed all the same
 JOBS_KEPT = 100              # the job agents remembered ("job_agents"): never taken for its own agent
-try:                         # (a galaxia_app of before Galaxia's apps protocol 1.19 has no agents.job)
+try:                         # (a galaxia_app of before Lighthouse's apps protocol 1.19 has no agents.job)
     from galaxia_app.parts import HereAgentsOwn as _Agents
     SDK_JOBS = hasattr(_Agents, "job")
 except ImportError:          # pragma: no cover
@@ -248,7 +248,7 @@ class PaperNews:
         self._outbox_timer: Optional[threading.Timer] = None
         self._stopped = False
         self.status = {"fetching": False, "waiting": None, "error": None, "checked": None}
-        self.jobs: Optional[bool] = None                   # its picking as jobs (None: where Galaxia serves them)
+        self.jobs: Optional[bool] = None                   # its picking as jobs (None: where Lighthouse serves them)
         self._jobs_running: dict = {}                      # each job running, by its key ("judge:<day>")
 
     def instances(self) -> List[Here]:
@@ -426,8 +426,8 @@ class PaperNews:
     def _own(self) -> Optional[Tuple[Here, str]]:
         """The agent the platform made with an instance ([[agents]], attached to it): (1.18) the one agents.list says
         is its own (`own`) -- an instance whose rows say `own` and none true has none, whatever their names; on an older
-        Galaxia (1.17), which says no `own`, the one named AGENT_NAME, else -- renamed by the user -- an instance's one
-        attached agent (since Galaxia's step 44 an app's own agents alone are attached). Kept as its agent from now on
+        Lighthouse (1.17), which says no `own`, the one named AGENT_NAME, else -- renamed by the user -- an instance's one
+        attached agent (since Lighthouse's step 44 an app's own agents alone are attached). Kept as its agent from now on
         -> it and its instance; None: no instance has one."""
         listed = []
         for i in self.instances():
@@ -469,7 +469,7 @@ class PaperNews:
             inst = instance or next(iter(self.instances()), None)
             if inst is None:
                 return False                                 # open nowhere: no one to tell
-            # (an instance with no agent of its own: one opened before Galaxia's step 44, 1.17's [[agents]])
+            # (an instance with no agent of its own: one opened before Lighthouse's step 44, 1.17's [[agents]])
             ch = inst.agents.start(text, name=AGENT_NAME, **(said or {}))
             self.store.put("agent", {"instance": inst.instance.id, "gatherer": inst.instance.gatherer, "channel": ch})
             self.tell_panels({"news": "agent"})
@@ -482,15 +482,15 @@ class PaperNews:
             return False
 
     def _use_jobs(self) -> bool:
-        """Whether its picking runs as jobs (module doc): as `jobs` says (its tests), else where Galaxia serves
-        agents.close and the library has agents.job (Galaxia's apps protocol 1.19)."""
+        """Whether its picking runs as jobs (module doc): as `jobs` says (its tests), else where Lighthouse serves
+        agents.close and the library has agents.job (Lighthouse's apps protocol 1.19)."""
         if self.jobs is not None:
             return self.jobs
         return SDK_JOBS and bool(self.galaxia.has("agents.close"))
 
     def _job(self, text: str, said: dict, key: str, instance: Optional[Here] = None) -> bool:
         """`text` run as a job (module doc), in a thread of its own: a new agent of the instance's own started with it,
-        closed once its turn is over. Where Galaxia runs no jobs, sent to its agent (`_tell_agent`). -> whether it
+        closed once its turn is over. Where Lighthouse runs no jobs, sent to its agent (`_tell_agent`). -> whether it
         started, or one of the same `key` runs already; not where no instance is open."""
         if not self._use_jobs():
             return self._tell_agent(text, instance, key=key, said=said)
