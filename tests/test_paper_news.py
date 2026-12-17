@@ -965,7 +965,7 @@ class ManifestTest(unittest.TestCase):
     def test_its_messages_are_its_own_work_each_turn_standing_alone(self):
         # (1.16) never shown to the group's other agents; once a turn is over, its agent keeps the line and its answer
         m = load(FOLDER)
-        self.assertEqual(m.lighthouse, "1.17")
+        self.assertEqual(m.lighthouse, "1.31")                       # (1.31: Lighthouse's inward names)
         self.assertEqual([a.name for a in m.agents], ["{app}"])      # (1.17) its own agent, made with each instance
         self.assertEqual([(x.kind, x.shape, x.by_user, x.shared, x.kept) for x in m.messages],
                          [("summarize", "notice", False, "none", "line"), ("pick", "notice", False, "none", "line")])
