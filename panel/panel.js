@@ -11,11 +11,11 @@ not in a browser outside it (`openPage`).
 
 Keys: j / k the next or previous paper, s save it, o open its arXiv page, Enter its abstract in full, / the find box.
 
-It reaches the platform through the panel kit (`galaxia`: Galaxia.connect()), and its backend's routes with
-galaxia.request (`get`, `post`). */
+It reaches the platform through the panel kit (`lighthouse`: Lighthouse.connect()), and its backend's routes with
+lighthouse.request (`get`, `post`). */
 (async function () {
   "use strict";
-  const galaxia = await Galaxia.connect();
+  const lighthouse = await Lighthouse.connect();
   const $ = (id) => document.getElementById(id);
   const PAGE = 150;                                         // papers drawn at a time
   const SVG = {
@@ -32,12 +32,12 @@ galaxia.request (`get`, `post`). */
   const SCORE = { 3: "Central", 2: "Related", 1: "Worth a look" };
 
   const keep = {
-    get(k, d) { try { const v = localStorage.getItem(`paper_news:${galaxia.instance.id}:${k}`); return v === null ? d : JSON.parse(v); } catch { return d; } },
-    set(k, v) { try { localStorage.setItem(`paper_news:${galaxia.instance.id}:${k}`, JSON.stringify(v)); } catch { /* storage off: kept for now only */ } },
+    get(k, d) { try { const v = localStorage.getItem(`paper_news:${lighthouse.instance.id}:${k}`); return v === null ? d : JSON.parse(v); } catch { return d; } },
+    set(k, v) { try { localStorage.setItem(`paper_news:${lighthouse.instance.id}:${k}`, JSON.stringify(v)); } catch { /* storage off: kept for now only */ } },
   };
   // its backend's routes (backend.py): `path` with a query of its own after "?", if any; a refusal, an Error saying why
-  const get = (path) => galaxia.request(path);
-  const post = (path, body) => galaxia.request(path, body || {});
+  const get = (path) => lighthouse.request(path);
+  const post = (path, body) => lighthouse.request(path, body || {});
   function el(...a) { return window.agKit.el(...a); }   // the panels' kit (frontend/packages/kit/src/kit.js)
   const dateOf = (day) => { const [y, m, d] = day.split("-").map(Number); return new Date(Date.UTC(y, m - 1, d)); };
   const dayShort = (day) => dateOf(day).toLocaleDateString(undefined, { timeZone: "UTC", weekday: "short", month: "short", day: "numeric" });
@@ -54,7 +54,7 @@ galaxia.request (`get`, `post`). */
   // A web page opened in the platform's Browser app, by app_kit's open-url intent: in a Browser shown beside this panel
   // (a new tab of it), else in a new Browser. No app here to take it (no Browser installed): a tab of the browser's own.
   function openPage(url) {
-    galaxia.ui.intent("open-url", { data: { url } }).catch(() => window.open(url, "_blank", "noopener"));
+    lighthouse.ui.intent("open-url", { data: { url } }).catch(() => window.open(url, "_blank", "noopener"));
   }
   // Every link to a web page in the panel, plainly clicked: there. A click with a key held (⌘, Ctrl, Shift, ⌥) or another
   // button is left to the browser -- a tab of its own, outside -- as a link in an actor's pane is.
@@ -494,7 +494,7 @@ galaxia.request (`get`, `post`). */
       form, err, el("div", { class: "row" }, el("button", { class: "btn", type: "button", onclick: (e) => send(e.currentTarget) }, "Save and rewrite the summary"))));
     if (m.agent) page.append(el("section", { class: "sec" }, el("h2", null, "The agent"),
       el("p", { class: "hint" }, "The Paper news agent. Ask it why it picked a paper, or for more like one."),
-      el("div", { class: "row" }, button("Talk to it", () => galaxia.ui.focus(m.agent).catch(() => { /* not in this page */ })))));
+      el("div", { class: "row" }, button("Talk to it", () => lighthouse.ui.focus(m.agent).catch(() => { /* not in this page */ })))));
     fit(page);
   }
 
@@ -588,7 +588,7 @@ galaxia.request (`get`, `post`). */
   });
   $("find").addEventListener("keydown", (e) => { if (e.key === "Enter" && e.target.value.trim() && S.view?.type !== "search") { S.find = e.target.value; searchAll(); } });
 
-  galaxia.ui.onMessage(async (m) => {
+  lighthouse.ui.onMessage(async (m) => {
     if (!m || !m.news) return;
     const before = latestDay();
     await loadState();
@@ -607,7 +607,7 @@ galaxia.request (`get`, `post`). */
       open(v, { keepScroll: true });                          // not under the reader's typing
     }
   });
-  galaxia.notices.onOpen((where) => { if (where && where.day) open({ type: "day", day: where.day, tab: "for" }); });
+  lighthouse.notices.onOpen((where) => { if (where && where.day) open({ type: "day", day: where.day, tab: "for" }); });
   // A link to it clicked in Chat (app.toml's [[links]]): a day's listing, all of it; a paper, in the listing of the day
   // it was in -- picked, as j/k pick one, and scrolled to. Before the state is read: once it is.
   let linked = null, started = false;
@@ -627,7 +627,7 @@ galaxia.request (`get`, `post`). */
     const item = document.querySelector(`.pp[data-id="${CSS.escape(v.id)}"]`);
     if (item) { item.scrollIntoView({ block: "center" }); item.focus({ preventScroll: true }); }
   }
-  galaxia.links.onOpen((form, values, part) => {
+  lighthouse.links.onOpen((form, values, part) => {
     const l = { form, values: values || {}, part: part || "" };
     if (started) openLinked(l); else linked = l;
   });

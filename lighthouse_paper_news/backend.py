@@ -1,6 +1,6 @@
-"""Paper news's backend: a plain program, run as its manifest says (`python -m galaxia_paper_news.backend`, in the app's
-folder) -- `setup(galaxia)` registers what it answers on the `galaxia` object (connect()'s, or a test's FakeGalaxia's),
-then `galaxia.run()` serves it. Each weekday's listing of the user's arXiv categories, fetched by its schedule just
+"""Paper news's backend: a plain program, run as its manifest says (`python -m lighthouse_paper_news.backend`, in the app's
+folder) -- `setup(lighthouse)` registers what it answers on the `lighthouse` object (connect()'s, or a test's FakeLighthouse's),
+then `lighthouse.run()` serves it. Each weekday's listing of the user's arXiv categories, fetched by its schedule just
 after arXiv's feed takes it (feed.py), kept (store.py); its own agent picks the papers related to the user's research
 (interests.py), and the user is told what is for them. Every agent of its group reads the listings with its tools.
 
@@ -38,7 +38,7 @@ A run (`fetch`, the schedule's and the panel's "Fetch now"):
   3. The newest day that came in is told: a notification on each instance (one at a time: a newer one takes its place),
      and every open panel told to read the days again.
 
-Its panel's requests, each a route (the panel's galaxia.request; what it refuses, the backend's errors by kind: Invalid
+Its panel's requests, each a route (the panel's lighthouse.request; what it refuses, the backend's errors by kind: Invalid
 400, Refused 403, NotFound 404):
 
     GET  state                    {settings, days, status, saved}: what the panel shows around a day
@@ -70,12 +70,12 @@ import time
 from datetime import date, timedelta
 from typing import Callable, List, Optional, Tuple
 
-from galaxia_app import Busy, Caller, GalaxiaError, Gone, Here, Invalid, NotFound, Refused, ToolResult, connect
-from galaxia_app.manifest import load
+from lighthouse_app import Busy, Caller, LighthouseError, Gone, Here, Invalid, NotFound, Refused, ToolResult, connect
+from lighthouse_app.manifest import load
 
-from galaxia_paper_news import feed
-from galaxia_paper_news import interests as it
-from galaxia_paper_news.store import Store
+from lighthouse_paper_news import feed
+from lighthouse_paper_news import interests as it
+from lighthouse_paper_news.store import Store
 
 WAIT_RETRY = 1800.0          # seconds until a run waiting for the day's listing tries again
 ERROR_RETRY = 900.0          # and one that couldn't reach arXiv
@@ -93,8 +93,8 @@ AGENT_NAME = "Paper news"
 JOB_NAME = "Paper news · picks"   # a picking job's agent, as the list shows it
 JOB_TIMEOUT = 1800.0         # seconds a picking job may run before it's closed all the same
 JOBS_KEPT = 100              # the job agents remembered ("job_agents"): never taken for its own agent
-try:                         # (a galaxia_app of before Lighthouse's apps protocol 1.19 has no agents.job)
-    from galaxia_app.parts import HereAgentsOwn as _Agents
+try:                         # (a lighthouse_app of before Lighthouse's apps protocol 1.19 has no agents.job)
+    from lighthouse_app.parts import HereAgentsOwn as _Agents
     SDK_JOBS = hasattr(_Agents, "job")
 except ImportError:          # pragma: no cover
     SDK_JOBS = False
@@ -106,75 +106,75 @@ FOLDER = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))     # the a
 _ID = re.compile(r"^(?:arXiv:)?(?:\S*/abs/)?(\d{4}\.\d{4,5}|[a-z-]+(?:\.[A-Z]{2})?/\d{7})(?:v\d+)?$", re.I)
 
 
-def setup(galaxia, fetch: Optional[Callable[[str], bytes]] = None, clock: Optional[Callable[[], float]] = None,
+def setup(lighthouse, fetch: Optional[Callable[[str], bytes]] = None, clock: Optional[Callable[[], float]] = None,
           pause: Optional[float] = None) -> "PaperNews":
-    """Paper news's handlers, registered on `galaxia` -> what it keeps (PaperNews), for its program to stop and a test
+    """Paper news's handlers, registered on `lighthouse` -> what it keeps (PaperNews), for its program to stop and a test
     to look into. `fetch`, `clock`, `pause`: arXiv, the time and the wait between arXiv's pages, a test's own."""
-    news = PaperNews(galaxia, fetch, clock, pause)
+    news = PaperNews(lighthouse, fetch, clock, pause)
 
-    @galaxia.instances.on_open
+    @lighthouse.instances.on_open
     def opened(here, args):
         if not news.store.days():                         # the first: today's listing now, not at the schedule's
             news.fetch_later()
         return {"title": "Paper news"}
 
-    @galaxia.schedules.on("listing")
+    @lighthouse.schedules.on("listing")
     def listing(due):
         return news.scheduled("listing", due)
 
-    @galaxia.schedules.on("picks")
+    @lighthouse.schedules.on("picks")
     def picks(due):
         return news.scheduled("picks", due)
 
     # -- its agents' tools
 
-    @galaxia.tools.handle("list")
+    @lighthouse.tools.handle("list")
     def list_(here, args, caller):
         news.used(caller)
         return ToolResult.text(news.listed(args))
 
-    @galaxia.tools.handle("paper")
+    @lighthouse.tools.handle("paper")
     def paper(here, args, caller):
         news.used(caller)
         return ToolResult.text(news.papers(args))
 
-    @galaxia.tools.handle("profile")
+    @lighthouse.tools.handle("profile")
     def profile(here, args, caller):
         news.used(caller)
         return news.profile_tool(args)
 
-    @galaxia.tools.handle("relevant")
+    @lighthouse.tools.handle("relevant")
     def relevant(here, args, caller):
         news.used(caller)
         return news.relevant_tool(args)
 
     # -- its panel's requests (module doc)
 
-    @galaxia.requests.get("state")
+    @lighthouse.requests.get("state")
     def state(here, query):
         return news.state()
 
-    @galaxia.requests.get("day")
+    @lighthouse.requests.get("day")
     def day(here, query):
         return news.day(str(query.get("day") or ""))
 
-    @galaxia.requests.get("interests")
+    @lighthouse.requests.get("interests")
     def interests(here, query):
         return news.interests()
 
-    @galaxia.requests.get("saved")
+    @lighthouse.requests.get("saved")
     def saved(here, query):
         return {"papers": news.store.saved()}
 
-    @galaxia.requests.get("search")
+    @lighthouse.requests.get("search")
     def search(here, query):
         return {"papers": news.store.search(str(query.get("q") or ""))}
 
-    @galaxia.requests.get("paper")
+    @lighthouse.requests.get("paper")
     def paper_day(here, query):                           # where a link to one opens it: its day's listing
         return {"day": news.store.day_of(str(query.get("id") or ""))}
 
-    @galaxia.requests.post("save")
+    @lighthouse.requests.post("save")
     def save(here, body):
         pid, on = str(_object(body).get("id") or ""), bool(body.get("saved", True))
         if not news.store.save(pid, on):
@@ -182,15 +182,15 @@ def setup(galaxia, fetch: Optional[Callable[[str], bytes]] = None, clock: Option
         news.tell_panels({"news": "saved", "id": body.get("id"), "saved": on})
         return {"ok": True}
 
-    @galaxia.requests.post("settings")
+    @lighthouse.requests.post("settings")
     def settings(here, body):
         return {"settings": news.settings(_object(body))}
 
-    @galaxia.requests.post("fetch")
+    @lighthouse.requests.post("fetch")
     def fetch_now(here, body):
         return {"started": news.fetch_later(force=bool(_object(body).get("force")))}
 
-    @galaxia.requests.post("interests")
+    @lighthouse.requests.post("interests")
     def tell_interests(here, body):
         try:
             inputs = it.clean_inputs(_object(body))
@@ -201,21 +201,21 @@ def setup(galaxia, fetch: Optional[Callable[[str], bytes]] = None, clock: Option
         news.ask_summary("first" if first else "inputs", here)
         return news.interests()
 
-    @galaxia.requests.post("profile")
+    @lighthouse.requests.post("profile")
     def edit_profile(here, body):
         news.edit_profile(_object(body))
         return news.interests()
 
-    @galaxia.requests.post("summarize")
+    @lighthouse.requests.post("summarize")
     def summarize(here, body):
         news.ask_summary("first" if not news.store.get("profile") else "inputs", here)
         return news.interests()
 
-    @galaxia.requests.post("feedback")
+    @lighthouse.requests.post("feedback")
     def feedback(here, body):
         return news.feedback(_object(body), here)
 
-    @galaxia.requests.post("judge")
+    @lighthouse.requests.post("judge")
     def judge(here, body):
         day = str(_object(body).get("day") or "")
         if not news.ask_judge(day, here):
@@ -228,19 +228,19 @@ def setup(galaxia, fetch: Optional[Callable[[str], bytes]] = None, clock: Option
 
 class PaperNews:
     """What the backend keeps (module doc): the listings and the user's interests (Store), the status of its runs, the
-    messages waiting for its agent's terminal -- and the `galaxia` object, to reach its instances unasked."""
+    messages waiting for its agent's terminal -- and the `lighthouse` object, to reach its instances unasked."""
 
-    def __init__(self, galaxia, fetch: Optional[Callable[[str], bytes]] = None,
+    def __init__(self, lighthouse, fetch: Optional[Callable[[str], bytes]] = None,
                  clock: Optional[Callable[[], float]] = None, pause: Optional[float] = None):
         canned = os.environ.get(FAKE_ENV)
         if fetch is None:
             fetch = feed.canned(canned) if canned else feed.get
         if pause is None:
             pause = 0.0 if canned else feed.PAUSE
-        self.galaxia = galaxia
+        self.lighthouse = lighthouse
         self._get, self._clock, self._pause = fetch, clock or time.time, pause
         self.manifest = load(FOLDER)
-        self.store = Store(galaxia.data.folder())
+        self.store = Store(lighthouse.data.folder())
         self._run = threading.Lock()                      # one run at a time
         self._state = threading.Lock()
         self._again: Optional[threading.Timer] = None      # a run of its own tried again (not the schedule's)
@@ -253,10 +253,10 @@ class PaperNews:
 
     def instances(self) -> List[Here]:
         """Its instances open, in every group."""
-        return [self.galaxia.at(i) for i in self.galaxia.instances.list()]
+        return [self.lighthouse.at(i) for i in self.lighthouse.instances.list()]
 
     def stop(self) -> None:
-        """Its timers stopped and its store closed: the program's end (what follows galaxia.run())."""
+        """Its timers stopped and its store closed: the program's end (what follows lighthouse.run())."""
         self._stopped = True
         self._wait_again(None)
         with self._state:
@@ -392,7 +392,7 @@ class PaperNews:
         for i in self.instances():
             try:
                 i.notices.send(title, text, "listing", list(show), {"day": day})
-            except GalaxiaError:
+            except LighthouseError:
                 pass
         self.tell_panels({"news": "days", "day": day})
 
@@ -401,7 +401,7 @@ class PaperNews:
         for i in self.instances():
             try:
                 i.panels.tell(message)
-            except GalaxiaError:
+            except LighthouseError:
                 pass
 
     def _set(self, **values) -> None:
@@ -433,7 +433,7 @@ class PaperNews:
         for i in self.instances():
             try:
                 rows = [r for r in i.agents.list() if r.get("channel")]
-            except GalaxiaError:
+            except LighthouseError:
                 continue
             if any("own" in r for r in rows):                       # (1.18) the platform says which are its own
                 jobs = set(self.store.get("job_agents") or [])       # (a job's agent is its own too: never this)
@@ -477,7 +477,7 @@ class PaperNews:
         except Busy:                                         # its terminal can't take it now: sent again later
             self._later(text, key, said)
             return True
-        except GalaxiaError as exc:                          # refused (the agent gone, say): said, not sent again
+        except LighthouseError as exc:                          # refused (the agent gone, say): said, not sent again
             self._set(error=f"couldn't reach the Paper news agent: {exc}")
             return False
 
@@ -486,7 +486,7 @@ class PaperNews:
         agents.close and the library has agents.job (Lighthouse's apps protocol 1.19)."""
         if self.jobs is not None:
             return self.jobs
-        return SDK_JOBS and bool(self.galaxia.has("agents.close"))
+        return SDK_JOBS and bool(self.lighthouse.has("agents.close"))
 
     def _job(self, text: str, said: dict, key: str, instance: Optional[Here] = None) -> bool:
         """`text` run as a job (module doc), in a thread of its own: a new agent of the instance's own started with it,
@@ -512,7 +512,7 @@ class PaperNews:
         try:
             got = inst.agents.job(text, name=JOB_NAME, timeout=JOB_TIMEOUT, **said)
             self._set(error=None)
-        except GalaxiaError as exc:
+        except LighthouseError as exc:
             self._set(error=f"couldn't run the Paper news agent's job: {exc}")
         finally:
             with self._state:
@@ -545,7 +545,7 @@ class PaperNews:
                     with self._state:
                         if key is None or all(m[2] != key for m in self._outbox):    # not one newer of it, meanwhile
                             self._outbox.append([text, tries + 1, key, said])
-            except GalaxiaError as exc:                      # refused otherwise: said, not sent again
+            except LighthouseError as exc:                      # refused otherwise: said, not sent again
                 self._set(error=f"couldn't reach the Paper news agent: {exc}")
         with self._state:
             if self._outbox and self._outbox_timer is None and not self._stopped:
@@ -700,7 +700,7 @@ class PaperNews:
             try:
                 i.notices.send(f"{len(picks)} paper{'s' if len(picks) != 1 else ''} for you · {_said(day)}", text,
                                "listing", list(show), {"day": day})
-            except GalaxiaError:
+            except LighthouseError:
                 pass
 
     def interests(self) -> dict:
@@ -911,7 +911,7 @@ def _object(body) -> dict:
 
 
 if __name__ == "__main__":
-    galaxia = connect()
-    news = setup(galaxia)
-    galaxia.run()
+    lighthouse = connect()
+    news = setup(lighthouse)
+    lighthouse.run()
     news.stop()

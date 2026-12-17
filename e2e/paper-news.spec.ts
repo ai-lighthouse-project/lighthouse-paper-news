@@ -3,8 +3,8 @@
 // cross-listed. The panel opened for the first time fetches it and shows the day; a paper found, saved and listed as
 // saved.
 import type { FrameLocator } from "@playwright/test";
-import { expect, test } from "./galaxia/test";
-import { appPost, kitLoaded, openApp } from "./galaxia/app-panels";
+import { expect, test } from "./lighthouse/test";
+import { appPost, kitLoaded, openApp } from "./lighthouse/app-panels";
 
 let opened: { panel: FrameLocator; instance: string } | null = null;
 test.afterEach(async () => {

@@ -1,6 +1,6 @@
 """Paper news: each weekday's listing of the user's categories read from arXiv's feed, days missed caught up from its
 catch-up pages, kept, the user notified as a day comes in, and agents reading them with its tools -- its backend run
-against galaxia_app's fake Lighthouse (Host, below). arXiv is the test's: its feed and pages made up here, in their real
+against lighthouse_app's fake Lighthouse (Host, below). arXiv is the test's: its feed and pages made up here, in their real
 shapes. The days are picked by a job each (Lighthouse's apps protocol 1.19: JobsTest); the other tests run it as on a
 Lighthouse that runs no jobs (before 1.19): each day sent to its agent."""
 import json
@@ -12,12 +12,12 @@ from unittest import mock
 from datetime import datetime
 from zoneinfo import ZoneInfo
 
-from galaxia_app import Busy, Caller, Instance, Refused, ToolResult
-from galaxia_app.manifest import load
-from galaxia_app.testing import FakeGalaxia
+from lighthouse_app import Busy, Caller, Instance, Refused, ToolResult
+from lighthouse_app.manifest import load
+from lighthouse_app.testing import FakeLighthouse
 
-from galaxia_paper_news import feed
-from galaxia_paper_news.backend import ASKS_MAX, ASKS_TAKEN, ERROR_RETRY, STALE, WAIT_RETRY, PaperNews, setup
+from lighthouse_paper_news import feed
+from lighthouse_paper_news.backend import ASKS_MAX, ASKS_TAKEN, ERROR_RETRY, STALE, WAIT_RETRY, PaperNews, setup
 
 FOLDER = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))     # its app.toml: what it may call
 
@@ -135,7 +135,7 @@ def catchup_url(cat, day):
 
 
 class Host:
-    """The platform the backend runs against: galaxia_app's FakeGalaxia, given its setup(galaxia) with the test's arXiv
+    """The platform the backend runs against: lighthouse_app's FakeLighthouse, given its setup(lighthouse) with the test's arXiv
     and clock, its calls checked against app.toml, with two instances open (in groups g1 and g2) and what the backend
     did read as the tests read it -- `news` (what setup made), `notices`, `told`, `sent` (to its agents, a started
     one's first message too), `started` (instance, name, first message), `agents` (by instance, the channels attached:
@@ -145,7 +145,7 @@ class Host:
 
     def __init__(self, folder, jobs=False, **given):
         made = []
-        self.fake = FakeGalaxia(lambda galaxia: made.append(setup(galaxia, **given)), folder=FOLDER, data=folder)
+        self.fake = FakeLighthouse(lambda lighthouse: made.append(setup(lighthouse, **given)), folder=FOLDER, data=folder)
         self.news: PaperNews = made[0]
         d = self.fake.platform
         self.open = []
@@ -272,7 +272,7 @@ class AppBase(unittest.TestCase):
         self.host = Host(tmp.name, jobs=self.jobs, fetch=self.arxiv, clock=lambda: self.now, pause=0)
         self.addCleanup(self.host.fake.close)
         self.news = self.host.news
-        self.addCleanup(self.news.stop)                    # (its program's end, after galaxia.run())
+        self.addCleanup(self.news.stop)                    # (its program's end, after lighthouse.run())
 
     def days(self):
         return {d["day"]: d["status"] for d in self.news.store.days()}
@@ -791,7 +791,7 @@ class OwnAgentTest(AppBase):
         self.host.fake.platform.attached[self.A].append(channel)
         self.host.fake.platform.own.setdefault(self.A, []).append(channel)
 
-    def older_galaxia(self):
+    def older_lighthouse(self):
         """A Lighthouse before 1.18: its agents.list says no `own`."""
         listed = self.host.fake.platform._agents_list
         self.host.fake.platform._agents_list = lambda inst, args, incoming: [
@@ -847,18 +847,18 @@ class OwnAgentTest(AppBase):
         self.assertEqual((inst, name), (self.A, "Paper news"))
         self.assertNotIn("c-other", [c for c, _ in self.host.sent])
 
-    def test_on_an_older_galaxia_the_one_named_paper_news_is_its_own(self):
+    def test_on_an_older_lighthouse_the_one_named_paper_news_is_its_own(self):
         """(1.17: no `own`) The attached agent named "Paper news" taken, another attached beside it not."""
-        self.older_galaxia()
+        self.older_lighthouse()
         self.own("own-1")
         self.host.fake.platform.attached[self.A].append("c-other")
         self.assertTrue(self.ask())
         self.assertEqual(self.host.started, [])
         self.assertEqual([c for c, _ in self.host.sent], ["own-1"])
 
-    def test_on_an_older_galaxia_its_own_renamed_is_the_lone_one(self):
+    def test_on_an_older_lighthouse_its_own_renamed_is_the_lone_one(self):
         """(1.17: no `own`) Renamed by the user: the instance's one attached agent taken, asked, kept."""
-        self.older_galaxia()
+        self.older_lighthouse()
         self.own("own-1", name="arXiv reader")
         self.assertTrue(self.ask())
         self.assertEqual(self.host.started, [])
@@ -875,7 +875,7 @@ class JobsTest(AppBase):
 
     def setUp(self):
         super().setUp()
-        from galaxia_app import parts
+        from lighthouse_app import parts
         patcher = mock.patch.object(parts, "JOB_EVERY", 0.02)
         patcher.start()
         self.addCleanup(patcher.stop)
@@ -942,11 +942,11 @@ class JobsTest(AppBase):
         self.assertEqual(len(self.host.fake.platform.started), 2)
         self.end_turn(job["channel"])
 
-    def test_jobs_where_galaxia_runs_them(self):
+    def test_jobs_where_lighthouse_runs_them(self):
         self.news.jobs = None
-        with mock.patch.object(self.host.fake.galaxia, "has", lambda call: call != "agents.close"):
+        with mock.patch.object(self.host.fake.lighthouse, "has", lambda call: call != "agents.close"):
             self.assertFalse(self.news._use_jobs())
-        with mock.patch.object(self.host.fake.galaxia, "has", lambda call: True):
+        with mock.patch.object(self.host.fake.lighthouse, "has", lambda call: True):
             self.assertTrue(self.news._use_jobs())
 
 
@@ -954,10 +954,10 @@ class ManifestTest(unittest.TestCase):
     def test_it_loads_with_its_schedule_and_tools(self):
         m = load(FOLDER)
         self.assertEqual((m.name, m.label, m.instances, m.access), ("paper_news", "Paper news", "one", "task"))
-        self.assertEqual(list(m.backend.command), ["python", "-m", "galaxia_paper_news.backend"])   # a plain program
+        self.assertEqual(list(m.backend.command), ["python", "-m", "lighthouse_paper_news.backend"])   # a plain program
         self.assertEqual([t.mcp("paper_news")["name"] for t in m.tools],
                          ["paper_news_list", "paper_news_paper", "paper_news_profile", "paper_news_relevant"])
-        from galaxia_paper_news import interests as it
+        from lighthouse_paper_news import interests as it
         props = m.tool("profile").input_schema["properties"]
         self.assertEqual(list(props), list(it.FIELD_NAMES))                     # the summary's fields, as the app's
         self.assertEqual([props[n].get("description") for n in it.FIELD_NAMES], [f[3] for f in it.FIELDS])
@@ -965,7 +965,7 @@ class ManifestTest(unittest.TestCase):
     def test_its_messages_are_its_own_work_each_turn_standing_alone(self):
         # (1.16) never shown to the group's other agents; once a turn is over, its agent keeps the line and its answer
         m = load(FOLDER)
-        self.assertEqual(m.galaxia, "1.17")
+        self.assertEqual(m.lighthouse, "1.17")
         self.assertEqual([a.name for a in m.agents], ["{app}"])      # (1.17) its own agent, made with each instance
         self.assertEqual([(x.kind, x.shape, x.by_user, x.shared, x.kept) for x in m.messages],
                          [("summarize", "notice", False, "none", "line"), ("pick", "notice", False, "none", "line")])
